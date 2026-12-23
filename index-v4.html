@@ -1,0 +1,1081 @@
+<!doctype html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kinora — Filmlar va seriallar | @KinoraMovieBot</title>
+  <meta name="description" content="Kinora — qora va qizil 16:9 kino platformasi. Google yoki mehmon profili bilan kiring va @KinoraMovieBot orqali tomosha qiling." />
+  <meta name="theme-color" content="#050507" />
+  <style>
+    :root {
+      --bg: #050507;
+      --surface: rgba(16, 10, 14, 0.90);
+      --surface-solid: #100a0e;
+      --surface-2: #1a0e14;
+      --red: #ff1e42;
+      --crimson: #b80f2e;
+      --purple: #8b46ff;
+      --text: #f7f4f6;
+      --muted: #b5a1aa;
+      --border: rgba(255, 30, 66, 0.24);
+      --glow: 0 20px 48px rgba(255, 30, 66, 0.26), 0 6px 22px rgba(139, 70, 255, 0.14);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+      overflow-x: hidden;
+    }
+    #dotsCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: -2;
+      pointer-events: none;
+      display: block;
+    }
+    .scroll-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 3px;
+      width: 0;
+      z-index: 90;
+      background: linear-gradient(90deg, var(--crimson), var(--red), var(--purple));
+      box-shadow: 0 0 12px rgba(255, 30, 66, 0.85);
+    }
+    .island-wrap {
+      position: fixed;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 120;
+      pointer-events: none;
+    }
+    .island {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 148px;
+      max-width: min(92vw, 420px);
+      height: 34px;
+      padding: 0 14px;
+      border-radius: 999px;
+      background: rgba(5, 5, 7, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 30, 66, 0.18);
+      backdrop-filter: blur(22px);
+      color: #fff;
+      font-size: 0.8rem;
+      font-weight: 700;
+      overflow: hidden;
+      transition: height 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+                  padding 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+                  border-color 0.25s ease,
+                  box-shadow 0.25s ease;
+    }
+    .island.expanded {
+      height: 54px;
+      padding: 0 18px;
+      border-color: rgba(255, 30, 66, 0.56);
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.82), 0 0 24px rgba(255, 30, 66, 0.30);
+    }
+    .island-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background: var(--red);
+      box-shadow: 0 0 12px var(--red);
+      animation: dotPulse 1.8s ease-in-out infinite;
+    }
+    @keyframes dotPulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.35); opacity: 0.7; }
+    }
+    .island-text {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.18;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .island-sub { font-size: 0.7rem; font-weight: 600; color: var(--muted); }
+    .wrap { width: min(1240px, 92%); margin: 0 auto; }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      padding-top: 42px;
+      backdrop-filter: blur(20px);
+      background: rgba(5, 5, 7, 0.82);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 0;
+      flex-wrap: wrap;
+    }
+    .brand {
+      font-weight: 950;
+      font-size: 1.32rem;
+      letter-spacing: 1.4px;
+      background: linear-gradient(90deg, #ffffff, #ff3355, #a970ff, #ffffff);
+      background-size: 240% auto;
+      -webkit-background-clip: text;
+      color: transparent;
+      animation: shine 6s linear infinite;
+    }
+    @keyframes shine { to { background-position: 240% center; } }
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+      justify-content: flex-end;
+      min-width: 260px;
+      flex-wrap: wrap;
+    }
+    .search-box { position: relative; width: min(310px, 100%); }
+    .search {
+      width: 100%;
+      padding: 10px 36px 10px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .search:focus { border-color: var(--red); box-shadow: 0 0 0 3px rgba(255, 30, 66, 0.22); }
+    .clear-btn {
+      position: absolute;
+      right: 9px;
+      top: 50%;
+      transform: translateY(-50%);
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      display: none;
+    }
+    .clear-btn.show { display: block; }
+    .profile-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.82rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: border-color 0.2s, transform 0.2s;
+    }
+    .profile-btn:hover { border-color: var(--red); transform: translateY(-1px); }
+    .avatar {
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      display: grid;
+      place-items: center;
+      font-size: 0.76rem;
+      font-weight: 900;
+      color: #fff;
+      background: linear-gradient(135deg, var(--red), var(--purple));
+    }
+    .langs {
+      display: flex;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      overflow: hidden;
+    }
+    .langs button {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      padding: 8px 10px;
+      font-weight: 800;
+      font-size: 0.78rem;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .langs button.active {
+      background: linear-gradient(135deg, var(--red), var(--crimson) 78%, var(--purple));
+      color: #fff;
+    }
+    .hero {
+      position: relative;
+      margin: 22px 0 20px;
+      border-radius: 24px;
+      overflow: hidden;
+      aspect-ratio: 16 / 9;
+      max-height: 500px;
+      width: 100%;
+      background: var(--surface-solid);
+      border: 1px solid var(--border);
+      box-shadow: var(--glow);
+      display: flex;
+      align-items: flex-end;
+    }
+    .hero svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      animation: kenBurns 15s ease-in-out infinite alternate;
+    }
+    @keyframes kenBurns {
+      from { transform: scale(1); }
+      to { transform: scale(1.06); }
+    }
+    .hero::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(90deg, rgba(5, 5, 7, 0.94) 0%, rgba(28, 7, 14, 0.56) 56%, rgba(139, 70, 255, 0.12) 100%),
+        linear-gradient(0deg, rgba(5, 5, 7, 0.96) 0%, transparent 64%);
+    }
+    .hero-body {
+      position: relative;
+      z-index: 2;
+      padding: clamp(18px, 4vw, 44px);
+      max-width: 680px;
+      animation: heroIn 0.42s ease;
+    }
+    @keyframes heroIn {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .hero-kicker {
+      display: inline-flex;
+      align-items: center;
+      font-size: 0.76rem;
+      font-weight: 800;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      color: #ffd6de;
+      background: rgba(255, 30, 66, 0.22);
+      border: 1px solid rgba(255, 30, 66, 0.52);
+      padding: 4px 11px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    .hero-body h1 {
+      font-size: clamp(1.6rem, 3.7vw, 2.85rem);
+      line-height: 1.08;
+      margin-bottom: 8px;
+    }
+    .hero-meta { color: #dfd0d7; font-size: 0.88rem; margin-bottom: 10px; }
+    .hero-body p {
+      color: var(--muted);
+      font-size: 0.96rem;
+      margin-bottom: 16px;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .hero-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+    .hero-nav {
+      position: absolute;
+      right: 18px;
+      bottom: 18px;
+      z-index: 3;
+      display: flex;
+      gap: 8px;
+    }
+    .circle-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: rgba(5, 5, 7, 0.78);
+      color: #fff;
+      cursor: pointer;
+      font-size: 1.15rem;
+      transition: transform 0.2s, background 0.2s, border-color 0.2s;
+    }
+    .circle-btn:hover {
+      transform: scale(1.1);
+      border-color: var(--red);
+      background: linear-gradient(135deg, var(--red), var(--crimson));
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border: 0;
+      cursor: pointer;
+      padding: 11px 18px;
+      border-radius: 12px;
+      font-weight: 800;
+      font-size: 0.9rem;
+      color: #fff;
+      background: linear-gradient(135deg, var(--red), var(--crimson) 82%, var(--purple));
+      box-shadow: 0 10px 26px rgba(255, 30, 66, 0.30);
+      transition: transform 0.2s, filter 0.2s, box-shadow 0.2s;
+    }
+    .btn:hover {
+      transform: translateY(-2px);
+      filter: brightness(1.08);
+      box-shadow: 0 14px 32px rgba(255, 30, 66, 0.42);
+    }
+    .btn.ghost {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border);
+      box-shadow: none;
+    }
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin: 6px 0 18px;
+    }
+    .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+    .chip {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      padding: 8px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 0.85rem;
+      transition: transform 0.2s, color 0.2s, border-color 0.2s, background 0.2s;
+    }
+    .chip:hover { transform: translateY(-2px); color: #fff; border-color: var(--red); }
+    .chip.active {
+      color: #fff;
+      border-color: var(--red);
+      background: linear-gradient(135deg, rgba(255, 30, 66, 0.65), rgba(184, 15, 46, 0.65) 80%, rgba(139, 70, 255, 0.45));
+      box-shadow: 0 6px 18px rgba(255, 30, 66, 0.28);
+    }
+    .sort-select {
+      padding: 9px 12px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: var(--surface-solid);
+      color: var(--text);
+      font-weight: 700;
+      outline: none;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(275px, 1fr));
+      gap: 18px;
+      padding-bottom: 48px;
+    }
+    .card {
+      position: relative;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      overflow: hidden;
+      cursor: pointer;
+      opacity: 0;
+      transform: translateY(16px);
+      animation: cardIn 0.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      animation-delay: var(--d, 0ms);
+      transition: transform 0.24s ease, box-shadow 0.24s ease, border-color 0.24s ease;
+    }
+    @keyframes cardIn {
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .card:hover {
+      border-color: rgba(255, 30, 66, 0.72);
+      box-shadow: var(--glow);
+      transform: translateY(-4px);
+    }
+    .thumb {
+      position: relative;
+      aspect-ratio: 16 / 9;
+      background: var(--surface-2);
+      overflow: hidden;
+    }
+    .thumb svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      transition: transform 0.42s ease;
+    }
+    .card:hover .thumb svg { transform: scale(1.06); }
+    .badge, .mood-tag {
+      position: absolute;
+      top: 10px;
+      padding: 3px 9px;
+      border-radius: 8px;
+      font-size: 0.74rem;
+      font-weight: 800;
+      background: rgba(5, 5, 7, 0.84);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(8px);
+      z-index: 2;
+    }
+    .badge { right: 10px; color: #ffe28a; }
+    .mood-tag { left: 10px; color: #ffd4dc; }
+    .meta { padding: 13px 14px 15px; }
+    .meta h3 {
+      font-size: 1.02rem;
+      margin-bottom: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .meta .sub { font-size: 0.82rem; color: var(--muted); margin-bottom: 6px; }
+    .meta p {
+      font-size: 0.84rem;
+      color: #dfd3d8;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .empty {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 46px 18px;
+      background: var(--surface);
+      border: 1px dashed var(--border);
+      border-radius: 18px;
+      color: var(--muted);
+    }
+    dialog {
+      margin: auto;
+      width: min(760px, 94%);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      background: #0d070a;
+      color: var(--text);
+      padding: 0;
+      box-shadow: var(--glow);
+      overflow: hidden;
+    }
+    dialog.auth-dialog { width: min(440px, 92%); }
+    dialog[open] { animation: modalPop 0.26s cubic-bezier(0.22, 1, 0.36, 1); }
+    @keyframes modalPop {
+      from { opacity: 0; transform: translateY(14px) scale(0.96); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    dialog::backdrop { background: rgba(2, 2, 4, 0.86); backdrop-filter: blur(12px); }
+    .modal-cover {
+      aspect-ratio: 16 / 9;
+      width: 100%;
+      overflow: hidden;
+      background: var(--surface-2);
+    }
+    .modal-cover svg { width: 100%; height: 100%; display: block; }
+    .modal-body { padding: 20px 22px 24px; }
+    .auth-field {
+      width: 100%;
+      margin-top: 10px;
+      padding: 11px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text);
+      outline: none;
+    }
+    .auth-field:focus { border-color: var(--red); }
+    .detail-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 10px;
+      margin: 14px 0;
+    }
+    .detail-box {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 9px 11px;
+      font-size: 0.84rem;
+    }
+    .detail-box small { display: block; color: var(--muted); font-size: 0.74rem; }
+    .modal-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+    .code-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 6px 10px;
+      border-radius: 10px;
+      background: rgba(255, 30, 66, 0.14);
+      border: 1px solid var(--border);
+      color: #ffdce3;
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      font-size: 0.82rem;
+    }
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 20px 0 34px;
+      color: var(--muted);
+      font-size: 0.86rem;
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    @media (max-width: 720px) {
+      .hero { max-height: 360px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .hero svg, .brand, .island-dot { animation: none; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="dotsCanvas" aria-hidden="true"></canvas>
+  <div id="scrollBar" class="scroll-bar"></div>
+
+  <div class="island-wrap" aria-live="polite">
+    <div id="island" class="island">
+      <span class="island-dot"></span>
+      <div class="island-text">
+        <span id="islandTitle">Kinora</span>
+        <span id="islandSub" class="island-sub"></span>
+      </div>
+    </div>
+  </div>
+
+  <header>
+    <div class="wrap nav">
+      <div class="brand">KINORA</div>
+      <div class="controls">
+        <div class="search-box">
+          <input id="searchInput" class="search" type="search" autocomplete="off" />
+          <button id="clearSearch" class="clear-btn" type="button" aria-label="Clear">✕</button>
+        </div>
+        <button id="randomBtn" class="btn ghost" type="button"></button>
+        <button id="profileBtn" class="profile-btn" type="button">
+          <span id="profileAvatar" class="avatar">M</span>
+          <span id="profileLabel">Mehmon</span>
+        </button>
+        <div class="langs" role="group" aria-label="Language">
+          <button data-lang="uz" class="active" type="button">UZ</button>
+          <button data-lang="en" type="button">EN</button>
+          <button data-lang="ru" type="button">RU</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section id="hero" class="hero"></section>
+    <div class="toolbar">
+      <div id="moods" class="chips"></div>
+      <select id="sortSelect" class="sort-select" aria-label="Sort"></select>
+    </div>
+    <section id="grid" class="grid" aria-live="polite"></section>
+    <footer>
+      <span id="footerNote"></span>
+      <span class="code-pill">@KinoraMovieBot</span>
+    </footer>
+  </main>
+
+  <dialog id="movieModal">
+    <div id="modalCover" class="modal-cover"></div>
+    <div class="modal-body">
+      <h2 id="modalTitle"></h2>
+      <p id="modalInfo" style="color:var(--muted);margin:4px 0 10px;font-size:.9rem;"></p>
+      <div id="detailGrid" class="detail-grid"></div>
+      <p id="modalOverview" style="color:#eee4e8;font-size:.95rem;"></p>
+      <div class="modal-actions">
+        <button id="copyBotBtn" class="btn" type="button"></button>
+        <button id="watchToggle" class="btn ghost" type="button"></button>
+        <button id="closeModal" class="btn ghost" type="button">✕</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="authModal" class="auth-dialog">
+    <div class="modal-body">
+      <h2 id="authHeading"></h2>
+      <p id="authDesc" style="color:var(--muted);font-size:.88rem;margin-top:6px;"></p>
+      <input id="googleEmail" class="auth-field" type="email" placeholder="ism@gmail.com" autocomplete="email" />
+      <div class="modal-actions">
+        <button id="googleSignIn" class="btn" type="button"></button>
+        <button id="guestSignIn" class="btn ghost" type="button"></button>
+      </div>
+    </div>
+  </dialog>
+
+  <script>
+    (function initFloatingDots() {
+      const canvas = document.getElementById("dotsCanvas");
+      const ctx = canvas.getContext("2d");
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      let width = 0;
+      let height = 0;
+      let dots = [];
+
+      const palette = [
+        "rgba(255, 30, 66, 0.58)",
+        "rgba(255, 92, 120, 0.42)",
+        "rgba(139, 70, 255, 0.42)",
+        "rgba(255, 255, 255, 0.30)"
+      ];
+
+      function resize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = window.innerWidth;
+        height = window.innerHeight;
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const count = Math.max(38, Math.min(82, Math.floor((width * height) / 18000)));
+        dots = Array.from({ length: count }, () => ({
+          x: Math.random() * width,
+          y: Math.random() * height,
+          r: 1.1 + Math.random() * 1.9,
+          vx: (Math.random() - 0.5) * 0.32,
+          vy: (Math.random() - 0.5) * 0.32,
+          color: palette[Math.floor(Math.random() * palette.length)]
+        }));
+      }
+
+      function draw() {
+        ctx.clearRect(0, 0, width, height);
+        for (let i = 0; i < dots.length; i++) {
+          const d = dots[i];
+          if (!reduced) {
+            d.x += d.vx;
+            d.y += d.vy;
+            if (d.x < -8) d.x = width + 8;
+            if (d.x > width + 8) d.x = -8;
+            if (d.y < -8) d.y = height + 8;
+            if (d.y > height + 8) d.y = -8;
+          }
+          ctx.beginPath();
+          ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+          ctx.fillStyle = d.color;
+          ctx.fill();
+        }
+        if (!reduced) requestAnimationFrame(draw);
+      }
+
+      window.addEventListener("resize", resize, { passive: true });
+      resize();
+      draw();
+    })();
+
+    const BASE_TITLE = document.title;
+    const BASE_DESC = document.querySelector('meta[name="description"]').content;
+
+    const I18N = {
+      uz: {
+        kicker: "Kinora 16:9 Cinema",
+        search: "Film, rejissyor yoki aktyor qidiring...",
+        random: "Tasodifiy",
+        details: "Batafsil",
+        copyBot: "@KinoraMovieBot kodini nusxalash",
+        copiedTitle: "Buyruq nusxalandi",
+        addedTitle: "Saqlanganlarga qo'shildi",
+        removedTitle: "Ro'yxatdan olib tashlandi",
+        openedTitle: "Ochildi",
+        langTitle: "Til o'zgardi",
+        addList: "+ Saqlash",
+        inList: "✓ Saqlangan",
+        guestName: "Mehmon",
+        authHeading: "Kinora profilini tanlang",
+        authDesc: "Gmail manzilingiz bilan lokal profil oching yoki darhol mehmon sifatida davom eting. Har bir profilning saqlangan filmlari alohida saqlanadi.",
+        googleBtn: "Google (Gmail) bilan kirish",
+        guestBtn: "Mehmon sifatida davom etish",
+        signedInTitle: "Profil faollashdi",
+        empty: "Hech narsa topilmadi. Boshqa so'z yoki filtrni sinab ko'ring.",
+        footer: "Kinora — qora va qizil 16:9 kino platformasi (@KinoraMovieBot).",
+        labels: { director: "Rejissyor", cast: "Aktyorlar", runtime: "Davomiylik", country: "Mamlakat" },
+        sorts: { rating: "Reyting bo'yicha", year: "Yangi yillar", title: "Nom bo'yicha" },
+        moods: { all: "Barchasi", action: "Jangari", scifi: "Fantastika", drama: "Drama", thriller: "Triller", saved: "Saqlanganlar" }
+      },
+      en: {
+        kicker: "Kinora 16:9 Cinema",
+        search: "Search title, director, or cast...",
+        random: "Surprise me",
+        details: "Details",
+        copyBot: "Copy @KinoraMovieBot code",
+        copiedTitle: "Command copied",
+        addedTitle: "Saved to watchlist",
+        removedTitle: "Removed from watchlist",
+        openedTitle: "Now viewing",
+        langTitle: "Language updated",
+        addList: "+ Save",
+        inList: "✓ Saved",
+        guestName: "Guest",
+        authHeading: "Choose your Kinora profile",
+        authDesc: "Create a local profile with your Gmail address or browse right away as a guest. Watchlists stay separate per profile.",
+        googleBtn: "Continue with Google (Gmail)",
+        guestBtn: "Continue as Guest",
+        signedInTitle: "Profile active",
+        empty: "No matches found. Try another keyword or filter.",
+        footer: "Kinora — black and crimson 16:9 cinema catalog (@KinoraMovieBot).",
+        labels: { director: "Director", cast: "Cast", runtime: "Runtime", country: "Country" },
+        sorts: { rating: "Top rated", year: "Newest first", title: "Title A–Z" },
+        moods: { all: "All", action: "Action", scifi: "Sci-Fi", drama: "Drama", thriller: "Thriller", saved: "Watchlist" }
+      },
+      ru: {
+        kicker: "Kinora 16:9 Cinema",
+        search: "Поиск фильма, режиссёра или актёра...",
+        random: "Случайный",
+        details: "Подробнее",
+        copyBot: "Скопировать код @KinoraMovieBot",
+        copiedTitle: "Команда скопирована",
+        addedTitle: "Добавлено в список",
+        removedTitle: "Удалено из списка",
+        openedTitle: "Открыто",
+        langTitle: "Язык изменён",
+        addList: "+ В список",
+        inList: "✓ В списке",
+        guestName: "Гость",
+        authHeading: "Выберите профиль Kinora",
+        authDesc: "Создайте локальный профиль с Gmail или войдите как гость. Список сохранённых фильмов хранится отдельно для каждого профиля.",
+        googleBtn: "Войти через Google (Gmail)",
+        guestBtn: "Продолжить как гость",
+        signedInTitle: "Профиль активен",
+        empty: "Ничего не найдено. Попробуйте другой запрос или фильтр.",
+        footer: "Kinora — чёрно-красный каталог 16:9 (@KinoraMovieBot).",
+        labels: { director: "Режиссёр", cast: "В ролях", runtime: "Длительность", country: "Страна" },
+        sorts: { rating: "По рейтингу", year: "Сначала новые", title: "По названию" },
+        moods: { all: "Все", action: "Боевик", scifi: "Фантастика", drama: "Драма", thriller: "Триллер", saved: "Сохранённые" }
+      }
+    };
+
+    const RAW_CATALOG = [
+      [157336, "Interstellar", 2014, 8.7, "scifi", "169 min", "USA / UK", "Christopher Nolan", "Matthew McConaughey, Anne Hathaway", ["#090508", "#7d0b22", "#5d2ea8"], "Yer yashashga yaroqsiz bo'lib borayotganda tadqiqotchilar qurt teshigi orqali yangi uy izlaydi.", "Explorers travel through a wormhole to secure humanity's future.", "Исследователи отправляются сквозь червоточину в поисках нового дома."],
+      [27205, "Inception", 2010, 8.8, "scifi", "148 min", "USA / UK", "Christopher Nolan", "Leonardo DiCaprio, Joseph Gordon-Levitt", ["#080507", "#990f2b", "#4f258a"], "Tushlar ichiga kirib sir o'g'irlovchi mutaxassisga bu safar g'oya ekish topshiriladi.", "A thief who steals secrets inside dreams is tasked with planting an idea.", "Специалист по краже секретов из снов получает задание внедрить идею."],
+      [438631, "Dune", 2021, 8.0, "scifi", "155 min", "USA", "Denis Villeneuve", "Timothee Chalamet, Rebecca Ferguson", ["#0c0507", "#b5162f", "#4a226e"], "Arrakis cho'l sayyorasidagi qimmatbaho resurs va oilaviy meros uchun ulkan kurash.", "A noble heir navigates betrayal and destiny on the desert planet Arrakis.", "Наследник великого дома вступает в борьбу за пустынную планету Арракис."],
+      [693134, "Dune: Part Two", 2024, 8.5, "scifi", "166 min", "USA", "Denis Villeneuve", "Timothee Chalamet, Zendaya", ["#0a0406", "#c91834", "#55247a"], "Pol Atreydes fremenlar bilan birlashib, oilasini yo'q qilgan kuchlarga qarshi chiqadi.", "Paul Atreides unites with the Fremen to avenge his family.", "Пол Атрейдес объединяется с фременами ради мести за свою семью."],
+      [155, "The Dark Knight", 2008, 9.0, "action", "152 min", "USA / UK", "Christopher Nolan", "Christian Bale, Heath Ledger", ["#060406", "#8c0d25", "#3f1d69"], "Gotem shahrida tartib va betartiblik o'rtasida Betmen hamda Jokerning keskin to'qnashuvi.", "Batman faces the Joker's calculated chaos across Gotham City.", "Бэтмен противостоит хаосу, который сеет Джокер в Готэме."],
+      [603, "The Matrix", 1999, 8.7, "scifi", "136 min", "USA", "Lana & Lilly Wachowski", "Keanu Reeves, Laurence Fishburne", ["#070508", "#960e2a", "#522591"], "Dasturchi Neo butun dunyo mashinalar yaratgan simulyatsiya ekanini bilib qoladi.", "A hacker discovers reality is a simulated prison built by machines.", "Хакер Нео узнаёт, что привычный мир — симуляция машин."],
+      [76341, "Mad Max: Fury Road", 2015, 8.1, "action", "120 min", "Australia / USA", "George Miller", "Tom Hardy, Charlize Theron", ["#0c0406", "#cc142f", "#481f5e"], "Suvsiz cho'lda erkinlik sari to'xtovsiz quvish va zirhli mashinalar jangi.", "Across a scorched wasteland, rebels race for freedom in armored rigs.", "Бешеная погоня через пустошь ради свободы и выживания."],
+      [245891, "John Wick", 2014, 7.5, "action", "101 min", "USA", "Chad Stahelski", "Keanu Reeves, Michael Nyqvist", ["#070407", "#b00f2e", "#5b2494"], "Tinch hayotga qaytgan sobiq yollanma jangchi so'nggi xotirasini tortib olgan to'dani izlaydi.", "A retired hitman returns to the underworld after a personal loss.", "Бывший наёмник возвращается в криминальный мир после личной утраты."],
+      [98, "Gladiator", 2000, 8.5, "action", "155 min", "USA / UK", "Ridley Scott", "Russell Crowe, Joaquin Phoenix", ["#0b0406", "#a8132b", "#451f5c"], "Xiyonat qurboni bo'lgan Rim sarkardasi arena gladiatoriga aylanib adolat izlaydi.", "A betrayed Roman general rises as a gladiator to confront a corrupt emperor.", "Преданный римский полководец становится гладиатором ради справедливости."],
+      [361743, "Top Gun: Maverick", 2022, 8.2, "action", "130 min", "USA", "Joseph Kosinski", "Tom Cruise, Miles Teller", ["#080508", "#bd1532", "#4d2682"], "Tajribali sinovchi uchuvchi yosh jamoani imkonsiz jangovar parvozga tayyorlaydi.", "A veteran aviator trains elite pilots for a high-risk mission.", "Опытный лётчик готовит молодых пилотов к опаснейшей миссии."],
+      [278, "The Shawshank Redemption", 1994, 9.3, "drama", "142 min", "USA", "Frank Darabont", "Tim Robbins, Morgan Freeman", ["#080507", "#870e26", "#4c2473"], "Nohaq qamalgan bankir yillar davomida umid, sabr va do'stlik kuchi bilan erkinlikka intiladi.", "Two imprisoned men forge a lasting bond built on hope and resilience.", "История стойкости, надежды и крепкой дружбы за стенами тюрьмы."],
+      [238, "The Godfather", 1972, 9.2, "drama", "175 min", "USA", "Francis Ford Coppola", "Marlon Brando, Al Pacino", ["#090305", "#940c22", "#3b184f"], "Korleone oilasining hokimiyat, sadoqat va og'ir tanlovlarga boy dramatik tarixi.", "The aging patriarch of a crime dynasty passes control to his reluctant son.", "Эпическая сага о семье Корлеоне, власти и цене верности."],
+      [13, "Forrest Gump", 1994, 8.8, "drama", "142 min", "USA", "Robert Zemeckis", "Tom Hanks, Robin Wright", ["#090508", "#ad1534", "#542780"], "Oddiy va samimiy qalbli inson kutilmaganda tarixning eng muhim voqealari markazida bo'ladi.", "A kind-hearted man unwittingly shapes decades of modern history.", "Добродушный человек оказывается свидетелем главных событий эпохи."],
+      [872585, "Oppenheimer", 2023, 8.3, "drama", "180 min", "USA / UK", "Christopher Nolan", "Cillian Murphy, Emily Blunt", ["#0d0405", "#cf1930", "#461d59"], "Atom loyihasiga rahbarlik qilgan olimning ilmiy yutug'i va vijdon iztiroblari.", "The physicist behind the atomic bomb confronts the consequences of his creation.", "История создателя атомной бомбы и его тяжелого нравственного выбора."],
+      [490132, "Green Book", 2018, 8.2, "drama", "130 min", "USA", "Peter Farrelly", "Viggo Mortensen, Mahershala Ali", ["#080507", "#91122b", "#4f2675"], "1960-yillardagi konsert safari ikki butunlay boshqa insonni yaqin do'stga aylantiradi.", "A pianist and his driver form an unlikely friendship on a 1962 tour.", "Гастрольная поездка 1962 года сближает двух совершенно разных людей."],
+      [496243, "Parasite", 2019, 8.5, "thriller", "132 min", "South Korea", "Bong Joon-ho", "Song Kang-ho, Choi Woo-shik", ["#080407", "#a6112f", "#53237d"], "Kambag'al oila boy xonadonga birma-bir ishga kirgach, kutilmagan sirlar ochiladi.", "A struggling family infiltrates a wealthy household with unforeseen twists.", "Бедная семья постепенно устраивается в богатый дом, запуская цепь тайн."],
+      [807, "Se7en", 1995, 8.6, "thriller", "127 min", "USA", "David Fincher", "Brad Pitt, Morgan Freeman", ["#070305", "#8a0c21", "#3e1952"], "Ikki detektiv yetti og'ir gunoh asosida harakat qiluvchi sirli jinoyatchining iziga tushadi.", "Two detectives hunt a killer whose crimes mirror the seven deadly sins.", "Два детектива идут по следу преступника, связанного с семью грехами."],
+      [11324, "Shutter Island", 2010, 8.2, "thriller", "138 min", "USA", "Martin Scorsese", "Leonardo DiCaprio, Mark Ruffalo", ["#070508", "#8f102c", "#4b2478"], "Orol klinikasidan g'oyib bo'lgan bemorni qidirish haqiqat va xayol chegarasini buzadi.", "A federal marshal investigates a disappearance at a remote island hospital.", "Расследование исчезновения пациентки на острове стирает грань реальности."],
+      [210577, "Gone Girl", 2014, 8.1, "thriller", "149 min", "USA", "David Fincher", "Ben Affleck, Rosamund Pike", ["#090407", "#ad1332", "#522275"], "To'y yubileyida rafiqasi yo'qolgach, ommaviy axborot vositalari erini asosiy gumondorga aylantiradi.", "A husband becomes the prime suspect after his wife vanishes.", "После исчезновения жены все подозрения прессы падают на мужа."],
+      [546554, "Knives Out", 2019, 7.9, "thriller", "130 min", "USA", "Rian Johnson", "Daniel Craig, Ana de Armas", ["#0a0406", "#b51633", "#4c226b"], "Mashhur yozuvchining sirli o'limidan so'ng detektiv Benua Blan butun oilani so'roq qiladi.", "Detective Benoit Blanc untangles motives inside an eccentric family estate.", "Детектив Бенуа Блан распутывает тайну гибели известного писателя."]
+    ];
+
+    const CATALOG = RAW_CATALOG.map((r) => ({
+      id: r[0],
+      title: r[1],
+      year: r[2],
+      rating: r[3],
+      mood: r[4],
+      runtime: r[5],
+      country: r[6],
+      director: r[7],
+      cast: r[8],
+      colors: r[9],
+      overviews: { uz: r[10], en: r[11], ru: r[12] }
+    }));
+
+    const esc = (s) => String(s).replace(/[<>&"']/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;", "'": "&#39;" }[c]));
+
+    function posterSvg(m, showTitle) {
+      const [c1, c2, c3] = m.colors;
+      const gid = "g" + m.id + (showTitle ? "c" : "h");
+      const titleBlock = showTitle
+        ? `<text x="48" y="258" fill="#ffffff" font-family="-apple-system,system-ui,sans-serif" font-size="38" font-weight="900">${esc(m.title.slice(0, 26))}</text><text x="48" y="302" fill="#ffd9e0" font-family="-apple-system,system-ui,sans-serif" font-size="21" font-weight="700">${m.year} • ${esc(m.runtime)}</text>`
+        : "";
+      return `<svg viewBox="0 0 800 450" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs>
+          <linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="${c1}"/>
+            <stop offset="68%" stop-color="${c2}"/>
+            <stop offset="100%" stop-color="${c3}"/>
+          </linearGradient>
+        </defs>
+        <rect width="800" height="450" fill="url(#${gid})"/>
+        ${titleBlock}
+      </svg>`;
+    }
+
+    const $ = (id) => document.getElementById(id);
+    const botCmd = (m) => `/start movie_${m.id}`;
+    const readJson = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+    const saveJson = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+
+    let lang = localStorage.getItem("kinora_lang") || "uz";
+    if (!I18N[lang]) lang = "uz";
+    let profile = readJson("kinora_profile", { type: "guest", email: "" });
+    let mood = "all";
+    let sortBy = "rating";
+    let query = "";
+    let heroIdx = 0;
+    let currentList = CATALOG;
+
+    const listKey = () => profile.type === "google" && profile.email ? `kinora_wl_${profile.email}` : "kinora_wl_guest";
+    const getWatchlist = () => readJson(listKey(), []);
+    const setWatchlist = (arr) => saveJson(listKey(), arr);
+    const getOverview = (m) => m.overviews[lang] || m.overviews.en || m.overviews.uz;
+
+    let islandTimer;
+    function notifyIsland(title, sub) {
+      const el = $("island");
+      $("islandTitle").textContent = title;
+      $("islandSub").textContent = sub || "";
+      el.classList.add("expanded");
+      clearTimeout(islandTimer);
+      islandTimer = setTimeout(() => {
+        el.classList.remove("expanded");
+        $("islandTitle").textContent = "Kinora";
+        $("islandSub").textContent = "";
+      }, 2400);
+    }
+
+    function copyCommand(m) {
+      const cmd = botCmd(m);
+      const t = I18N[lang];
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(cmd).then(() => notifyIsland(t.copiedTitle, cmd)).catch(() => notifyIsland(t.copiedTitle, cmd));
+      } else {
+        notifyIsland(t.copiedTitle, cmd);
+      }
+    }
+
+    function renderProfile() {
+      const t = I18N[lang];
+      if (profile.type === "google" && profile.email) {
+        const name = profile.email.split("@")[0];
+        $("profileLabel").textContent = name;
+        $("profileAvatar").textContent = name.charAt(0).toUpperCase();
+      } else {
+        $("profileLabel").textContent = t.guestName;
+        $("profileAvatar").textContent = t.guestName.charAt(0).toUpperCase();
+      }
+      $("authHeading").textContent = t.authHeading;
+      $("authDesc").textContent = t.authDesc;
+      $("googleSignIn").textContent = t.googleBtn;
+      $("guestSignIn").textContent = t.guestBtn;
+    }
+
+    function loadMovies() {
+      const wl = getWatchlist();
+      const q = query.toLowerCase();
+      let filtered = CATALOG.filter((m) => {
+        if (mood === "saved" && !wl.includes(m.id)) return false;
+        if (!["all", "saved"].includes(mood) && m.mood !== mood) return false;
+        if (!q) return true;
+        return [m.title, m.director, m.cast, getOverview(m), String(m.year)].join(" ").toLowerCase().includes(q);
+      });
+
+      if (sortBy === "rating") filtered.sort((a, b) => b.rating - a.rating);
+      else if (sortBy === "year") filtered.sort((a, b) => b.year - a.year);
+      else filtered.sort((a, b) => a.title.localeCompare(b.title));
+
+      currentList = filtered;
+      renderHero();
+      renderGrid();
+    }
+
+    function renderControls() {
+      const t = I18N[lang];
+      document.documentElement.lang = lang;
+      $("searchInput").placeholder = t.search;
+      $("randomBtn").textContent = t.random;
+      $("footerNote").textContent = t.footer;
+      document.querySelectorAll(".langs button").forEach((b) => b.classList.toggle("active", b.dataset.lang === lang));
+      $("moods").innerHTML = Object.entries(t.moods)
+        .map(([k, label]) => `<button class="chip ${mood === k ? "active" : ""}" data-mood="${k}" type="button">${label}</button>`)
+        .join("");
+      $("moods").querySelectorAll("button").forEach((b) => {
+        b.onclick = () => { mood = b.dataset.mood; renderControls(); loadMovies(); };
+      });
+      $("sortSelect").innerHTML = Object.entries(t.sorts)
+        .map(([k, label]) => `<option value="${k}" ${sortBy === k ? "selected" : ""}>${label}</option>`)
+        .join("");
+      renderProfile();
+    }
+
+    function renderHero() {
+      const t = I18N[lang];
+      const pool = currentList.length ? currentList : CATALOG;
+      const top = pool[heroIdx % pool.length];
+      $("hero").innerHTML = `
+        ${posterSvg(top, false)}
+        <div class="hero-body">
+          <div class="hero-kicker">${t.kicker}</div>
+          <h1>${esc(top.title)}</h1>
+          <div class="hero-meta">${top.year} • ★ ${top.rating} • ${esc(top.runtime)} • ${esc(top.country)}</div>
+          <p>${esc(getOverview(top))}</p>
+          <div class="hero-actions">
+            <button id="heroCopy" class="btn" type="button">${t.copyBot}</button>
+            <button id="heroDetails" class="btn ghost" type="button">${t.details}: ${esc(top.director)}</button>
+          </div>
+        </div>
+        <div class="hero-nav">
+          <button id="prevHero" class="circle-btn" type="button" aria-label="Previous">‹</button>
+          <button id="nextHero" class="circle-btn" type="button" aria-label="Next">›</button>
+        </div>
+      `;
+      $("heroCopy").onclick = () => copyCommand(top);
+      $("heroDetails").onclick = () => openModal(top);
+      $("prevHero").onclick = () => { heroIdx = (heroIdx - 1 + pool.length) % pool.length; renderHero(); };
+      $("nextHero").onclick = () => { heroIdx = (heroIdx + 1) % pool.length; renderHero(); };
+    }
+
+    function renderGrid() {
+      const t = I18N[lang];
+      if (!currentList.length) {
+        $("grid").innerHTML = `<div class="empty">${t.empty}</div>`;
+        return;
+      }
+      $("grid").innerHTML = currentList.map((m, idx) => `
+        <article class="card" data-id="${m.id}" style="--d:${Math.min(idx * 30, 360)}ms">
+          <div class="thumb">
+            ${posterSvg(m, true)}
+            <span class="mood-tag">${t.moods[m.mood] || m.mood}</span>
+            <span class="badge">★ ${m.rating}</span>
+          </div>
+          <div class="meta">
+            <h3>${esc(m.title)}</h3>
+            <div class="sub">${m.year} • ${esc(m.runtime)} • ${esc(m.country)}</div>
+            <p>${esc(getOverview(m))}</p>
+          </div>
+        </article>
+      `).join("");
+
+      $("grid").querySelectorAll(".card").forEach((card) => {
+        const movie = currentList.find((m) => String(m.id) === card.dataset.id);
+        card.onclick = () => openModal(movie);
+      });
+    }
+
+    function openModal(m) {
+      if (!m) return;
+      const t = I18N[lang];
+      $("modalCover").innerHTML = posterSvg(m, true);
+      $("modalTitle").textContent = m.title;
+      $("modalInfo").textContent = `${m.year} • ★ ${m.rating} • ${t.moods[m.mood] || m.mood}`;
+      $("detailGrid").innerHTML = `
+        <div class="detail-box"><small>${t.labels.director}</small><strong>${esc(m.director)}</strong></div>
+        <div class="detail-box"><small>${t.labels.cast}</small><strong>${esc(m.cast)}</strong></div>
+        <div class="detail-box"><small>${t.labels.runtime}</small><strong>${esc(m.runtime)}</strong></div>
+        <div class="detail-box"><small>${t.labels.country}</small><strong>${esc(m.country)}</strong></div>
+      `;
+      $("modalOverview").textContent = getOverview(m);
+      $("copyBotBtn").textContent = `${t.copyBot} (${botCmd(m)})`;
+      $("copyBotBtn").onclick = () => copyCommand(m);
+
+      const syncWatch = () => {
+        $("watchToggle").textContent = getWatchlist().includes(m.id) ? t.inList : t.addList;
+      };
+      syncWatch();
+      $("watchToggle").onclick = () => {
+        const wl = getWatchlist();
+        const exists = wl.includes(m.id);
+        setWatchlist(exists ? wl.filter((id) => id !== m.id) : [...wl, m.id]);
+        syncWatch();
+        if (mood === "saved") loadMovies();
+        notifyIsland(exists ? t.removedTitle : t.addedTitle, m.title);
+      };
+
+      document.title = `${m.title} (${m.year}) — Kinora`;
+      document.querySelector('meta[name="description"]').content = getOverview(m) || BASE_DESC;
+      $("movieModal").showModal();
+      notifyIsland(t.openedTitle, `${m.title} (${m.year})`);
+    }
+
+    $("profileBtn").onclick = () => {
+      $("googleEmail").value = profile.email || "";
+      $("authModal").showModal();
+    };
+    $("googleSignIn").onclick = () => {
+      const raw = $("googleEmail").value.trim().toLowerCase();
+      const email = raw.includes("@") ? raw : "user@gmail.com";
+      profile = { type: "google", email };
+      saveJson("kinora_profile", profile);
+      renderProfile();
+      loadMovies();
+      $("authModal").close();
+      notifyIsland(I18N[lang].signedInTitle, email);
+    };
+    $("guestSignIn").onclick = () => {
+      profile = { type: "guest", email: "" };
+      saveJson("kinora_profile", profile);
+      renderProfile();
+      loadMovies();
+      $("authModal").close();
+      notifyIsland(I18N[lang].signedInTitle, I18N[lang].guestName);
+    };
+    $("authModal").addEventListener("click", (e) => { if (e.target === $("authModal")) $("authModal").close(); });
+
+    $("closeModal").onclick = () => $("movieModal").close();
+    $("movieModal").addEventListener("click", (e) => { if (e.target === $("movieModal")) $("movieModal").close(); });
+    $("movieModal").addEventListener("close", () => {
+      document.title = BASE_TITLE;
+      document.querySelector('meta[name="description"]').content = BASE_DESC;
+    });
+
+    $("randomBtn").onclick = () => {
+      const pool = currentList.length ? currentList : CATALOG;
+      openModal(pool[Math.floor(Math.random() * pool.length)]);
+    };
+
+    $("sortSelect").onchange = (e) => { sortBy = e.target.value; loadMovies(); };
+
+    let searchTimer;
+    $("searchInput").addEventListener("input", (e) => {
+      const val = e.target.value;
+      $("clearSearch").classList.toggle("show", Boolean(val));
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => { query = val.trim(); heroIdx = 0; loadMovies(); }, 350);
+    });
+    $("clearSearch").onclick = () => {
+      $("searchInput").value = "";
+      $("clearSearch").classList.remove("show");
+      query = "";
+      loadMovies();
+    };
+
+    document.querySelectorAll(".langs button").forEach((b) => {
+      b.onclick = () => {
+        lang = b.dataset.lang;
+        localStorage.setItem("kinora_lang", lang);
+        renderControls();
+        loadMovies();
+        notifyIsland(I18N[lang].langTitle, lang.toUpperCase());
+      };
+    });
+
+    window.addEventListener("scroll", () => {
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      $("scrollBar").style.width = max > 0 ? `${(window.scrollY / max) * 100}%` : "0%";
+    }, { passive: true });
+
+    setInterval(() => {
+      if (!$("movieModal").open && !$("authModal").open && currentList.length > 1) {
+        heroIdx = (heroIdx + 1) % currentList.length;
+        renderHero();
+      }
+    }, 6500);
+
+    renderControls();
+    loadMovies();
+  </script>
+</body>
+</html>
